@@ -1,39 +1,59 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
+# =========================
+# PYTHON BACKEND
+# =========================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
 
-node_modules
+# Virtual environments
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Python env config
+pyvenv.cfg
+
+# =========================
+# DATABASE
+# =========================
+*.db
+*.sqlite3
+
+
+
+# =========================
+# TEMP FILES / IMAGES
+# =========================
+*.jpg
+*.png
+*.jpeg
+
+# =========================
+# NODE / FRONTEND (VUE)
+# =========================
+node_modules/
+dist/
+build/
+
+# =========================
+# VSCODE
+# =========================
+.vscode/
+
+# =========================
+# ENV VARIABLES
+# =========================
+.env
+
+# =========================
+# JUPYTER
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# OS FILES
+# =========================
 .DS_Store
-dist
-dist-ssr
-coverage
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-*.tsbuildinfo
-
-.eslintcache
-
-# Cypress
-/cypress/videos/
-/cypress/screenshots/
-
-# Vitest
-__screenshots__/
-
-# Vite
-*.timestamp-*-*.mjs
+Thumbs.db
