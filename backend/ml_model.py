@@ -1,63 +1,53 @@
+import os
+import cv2
+import numpy as np
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
-from PIL import Image
-import cv2
-import numpy as np
 
 # =========================
-# CONFIG
+# 1. CONFIG
 # =========================
 
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-CLASSES = ["healthy", "sick_but_not_tb", "tuberculose"]
+CLASSES = ["healthy", "sick_but_no_tb", "tuberculose"]
 
-# =========================
-# 1. LOAD MODEL
-# =========================
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "model", "model.pth")
 
-model = models.resnet18(pretrained=False)
-model.fc = nn.Linear(512, 3)   # 🔥 3 classes
-
-model.load_state_dict(torch.load("model/model.pth", map_location=device))
-model.to(device)
-model.eval()
 
 # =========================
-# 2. PREPROCESSING
+# 2. IMAGE ENHANCEMENT
 # =========================
+def apply_clahe(img, clip_limit=2.0, tile_grid_size=(8, 8)):
+    clahe = cv2.createCLAHE(clipLimit=clip_limit, tileGridSize=tile_grid_size)
+    return clahe.apply(img)
 
-def apply_clahe(image):
-    image = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    return clahe.apply(image)
 
-def gamma_correction(image, gamma=1.2):
-    invGamma = 1.0 / gamma
-    table = np.array([(i / 255.0) ** invGamma * 255 for i in range(256)]).astype("uint8")
-    return cv2.LUT(image, table)
+def gamma_correction(img, gamma=1.2):
+    lut = np.array(
+        [(i / 255.0) ** (1 / gamma) * 255 for i in range(256)]
+    ).astype("uint8")
+    return cv2.LUT(img, lut)
 
-def preprocess_medical(image_pil):
-    image = np.array(image_pil)
 
-    # CLAHE
-    image = apply_clahe(image)
-
-    # Gamma
-    image = gamma_correction(image)
-
-    # Convert back to RGB
-    image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-
-    return Image.fromarray(image)
+def clahe_gamma(img, clip_limit=2.0, tile_grid_size=(8, 8), gamma=1.2):
+    img = apply_clahe(img, clip_limit=clip_limit, tile_grid_size=tile_grid_size)
+    img = gamma_correction(img, gamma=gamma)
+    return img
 
 # =========================
-# 3. TRANSFORM
+# 3. TRANSFORM (IDENTICAL TO KAGGLE)
 # =========================
 
-transform = transforms.Compose([
+from torchvision import transforms
+
+
+test_transform = transforms.Compose([
+    transforms.ToPILImage(),
     transforms.Resize((224, 224)),
+    transforms.Grayscale(num_output_channels=3),
     transforms.ToTensor(),
     transforms.Normalize(
         mean=[0.485, 0.456, 0.406],
@@ -66,26 +56,99 @@ transform = transforms.Compose([
 ])
 
 # =========================
-# 4. PREDICTION
+# 4. BUILD MODEL
+# =========================
+
+def build_alexnet_model(num_classes=3):
+    model = models.alexnet(weights=None)
+    model.classifier[6] = nn.Linear(4096, num_classes)
+    return model
+
+
+def build_resnet18_model(num_classes=3):
+    model = models.resnet18(weights=None)
+    model.fc = nn.Linear(model.fc.in_features, num_classes)
+    return model
+
+
+def extract_state_dict(checkpoint):
+    if isinstance(checkpoint, dict) and "model_state_dict" in checkpoint:
+        return checkpoint["model_state_dict"]
+    return checkpoint
+
+
+def infer_architecture(state_dict):
+    keys = list(state_dict.keys())
+
+    if any(key.startswith("features.") for key in keys):
+        return "alexnet"
+
+    if any(key.startswith("layer1.") for key in keys) and any(key.startswith("conv1.") for key in keys):
+        return "resnet18"
+
+    raise ValueError(
+        "Unsupported model checkpoint format. "
+        "Expected AlexNet-style or ResNet-style state_dict keys."
+    )
+
+
+def build_model(architecture, num_classes=3):
+    if architecture == "alexnet":
+        return build_alexnet_model(num_classes=num_classes)
+    if architecture == "resnet18":
+        return build_resnet18_model(num_classes=num_classes)
+    raise ValueError(f"Unsupported architecture: {architecture}")
+
+
+# =========================
+# 5. LOAD MODEL
+# =========================
+
+def load_trained_model(model_path=MODEL_PATH):
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"Model file not found: {model_path}")
+
+    checkpoint = torch.load(model_path, map_location=DEVICE)
+    state_dict = extract_state_dict(checkpoint)
+    architecture = infer_architecture(state_dict)
+    model = build_model(architecture, num_classes=len(CLASSES))
+    model.load_state_dict(state_dict)
+    model = model.to(DEVICE)
+    model.eval()
+    return model
+
+
+# Load model ONCE
+model = load_trained_model()
+
+
+# =========================
+# 6. PREDICTION (FIXED)
 # =========================
 
 def predict_image(image_path, use_preprocessing=True):
+    img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        raise ValueError(f"Cannot read image: {image_path}")
 
-    image = Image.open(image_path).convert("RGB")
-
-    # Optional preprocessing
     if use_preprocessing:
-        image = preprocess_medical(image)
+        img = clahe_gamma(img)
 
-    image = transform(image).unsqueeze(0).to(device)
+    input_tensor = test_transform(img).unsqueeze(0).to(DEVICE)
 
+    model.eval()
     with torch.no_grad():
-        outputs = model(image)
+        outputs = model(input_tensor)
         probs = torch.softmax(outputs, dim=1)
 
-        confidence, predicted = torch.max(probs, 1)
+    probs = probs.cpu().numpy()[0]
+    pred_idx = int(np.argmax(probs))
 
     return {
-        "prediction": CLASSES[predicted.item()],
-        "confidence": round(confidence.item() * 100, 2)
+        "prediction": CLASSES[pred_idx],
+        "confidence": round(float(probs[pred_idx] * 100), 2),
+        "probabilities": {
+            CLASSES[i]: round(float(p * 100), 2)
+            for i, p in enumerate(probs)
+        }
     }
