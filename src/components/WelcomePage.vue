@@ -14,12 +14,25 @@
         </button>
       </nav>
 
-      <div class="nav-search">
-        <input
-          v-model="searchQuery"
-          type="search"
-          placeholder="Search symptoms or risk factors"
-        />
+      <div class="nav-auth">
+        <template v-if="currentUser">
+          <div class="session-pill">
+            <strong>{{ currentUser.name }}</strong>
+            <span>{{ currentUser.role }}</span>
+          </div>
+          <button type="button" class="secondary-outline-btn" @click="$emit('logout')">
+            Logout
+          </button>
+        </template>
+
+        <template v-else>
+          <button type="button" class="secondary-outline-btn" @click="$emit('set-auth-mode', 'login')">
+            Login
+          </button>
+          <button type="button" class="primary-btn" @click="$emit('set-auth-mode', 'signup')">
+            Sign Up
+          </button>
+        </template>
       </div>
     </header>
 
@@ -27,21 +40,66 @@
       <section ref="homeSection" class="hero-section">
         <div class="hero-copy">
           <p class="eyebrow">AI-Assisted Radiology Support</p>
-          <h1>{{ content.hero.title }}</h1>
-          <p class="hero-description">{{ content.hero.description }}</p>
+          <h1>Early Detection of Tuberculosis Saves Lives</h1>
+          <p class="hero-description">
+            Patients can explore TB information, choose a doctor, and book a visit. Doctors log in
+            to access only their assigned patients and new bookings.
+          </p>
           <div class="hero-actions">
-            <button type="button" class="primary-btn" @click="$emit('start-analysis')">
+            <button
+              type="button"
+              class="primary-btn"
+              @click="$emit('open-patient', doctors[0]?.id)"
+            >
               Start Analysis
             </button>
-            <button type="button" class="secondary-outline-btn" @click="scrollToSection('about')">
-              Learn More
+            <button type="button" class="secondary-outline-btn" @click="scrollToSection('doctors')">
+              View Doctors
             </button>
           </div>
         </div>
 
         <div class="hero-visual">
-          <div class="hero-image-card">
-            <img :src="heroImageUrl" alt="Chest X-ray preview for tuberculosis screening" />
+          <div class="hero-image-card welcome-side-card">
+            <img :src="heroImageUrl" alt="Chest X-ray example for tuberculosis screening" />
+
+            <div class="xray-caption-card">
+              <p class="section-kicker">TB X-ray Example</p>
+              <p>
+                This image shows the type of chest X-ray used in tuberculosis screening to support
+                AI analysis and doctor review on the platform.
+              </p>
+            </div>
+
+            <div v-if="currentUser" class="account-summary-card">
+              <p class="section-kicker">Session Active</p>
+              <h3>{{ currentUser.name }}</h3>
+              <p><strong>Role:</strong> {{ currentUser.role }}</p>
+              <p v-if="currentUser.role === 'doctor'">
+                Doctor dashboard is ready with your current patient queue and bookings.
+              </p>
+              <p v-else>
+                You can now choose a doctor and book an exact visit date and time.
+              </p>
+              <div class="hero-actions">
+                <button
+                  v-if="currentUser.role === 'doctor'"
+                  type="button"
+                  class="primary-btn"
+                  @click="$emit('open-doctor')"
+                >
+                  Open Dashboard
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="primary-btn"
+                  @click="$emit('open-patient', doctors[0]?.id)"
+                >
+                  Continue Booking
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -54,12 +112,12 @@
 
         <div class="tb-grid">
           <article
-            v-for="item in filteredWhatIsTb"
+            v-for="item in content.whatIsTb"
             :key="item.title"
             class="medical-card"
           >
-            <h3 v-html="highlightText(item.title)"></h3>
-            <p v-html="highlightText(item.body)"></p>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
           </article>
         </div>
       </section>
@@ -72,13 +130,13 @@
 
         <div class="card-grid">
           <article
-            v-for="item in filteredSymptoms"
+            v-for="item in content.symptoms"
             :key="item.title"
             class="medical-card icon-card"
           >
-            <div class="icon-badge">{{ iconSymbol(item.icon) }}</div>
-            <h3 v-html="highlightText(item.title)"></h3>
-            <p v-html="highlightText(item.body)"></p>
+            <div class="icon-badge">{{ item.icon }}</div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
           </article>
         </div>
       </section>
@@ -91,226 +149,214 @@
 
         <div class="card-grid">
           <article
-            v-for="item in filteredRiskFactors"
+            v-for="item in content.riskFactors"
             :key="item.title"
             class="medical-card icon-card"
           >
-            <div class="icon-badge">{{ iconSymbol(item.icon) }}</div>
-            <h3 v-html="highlightText(item.title)"></h3>
-            <p v-html="highlightText(item.body)"></p>
+            <div class="icon-badge">{{ item.icon }}</div>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
           </article>
         </div>
       </section>
 
       <section ref="detectionSection" class="info-section soft-blue">
         <div class="section-heading">
+          <span class="section-kicker">Doctors</span>
+          <h2>Available Doctors and Booking Availability</h2>
+        </div>
+
+        <div class="doctor-admin-note">
+          Doctor accounts cannot be created from the public website. They are added by admin in the
+          database, then doctors use login only.
+        </div>
+
+        <div class="doctor-directory-grid">
+          <article
+            v-for="doctor in doctors"
+            :key="doctor.id"
+            class="medical-card doctor-directory-card"
+          >
+            <div class="doctor-directory-head">
+              <div>
+                <h3>{{ doctor.name }}</h3>
+                <p>{{ doctor.specialty }}</p>
+              </div>
+              <span class="doctor-location-pill">{{ doctor.location }}</span>
+            </div>
+
+            <p>{{ doctor.description }}</p>
+            <div class="doctor-directory-meta">
+              <span>{{ doctor.languages }}</span>
+              <span>{{ doctor.availability }}</span>
+            </div>
+
+            <button
+              type="button"
+              class="primary-btn"
+              @click="$emit('open-patient', doctor.id)"
+            >
+              Book A Visit
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <section ref="doctorsSection" class="info-section">
+        <div class="section-heading">
           <span class="section-kicker">Workflow</span>
-          <h2>How AI Detection Works</h2>
+          <h2>Login, Book, Validate, and Report</h2>
         </div>
 
         <div class="steps-grid">
           <article
-            v-for="(item, index) in filteredDetectionSteps"
+            v-for="(item, index) in detectionSteps"
             :key="item.title"
             class="medical-card step-card"
           >
             <div class="step-number">0{{ index + 1 }}</div>
-            <h3 v-html="highlightText(item.title)"></h3>
-            <p v-html="highlightText(item.body)"></p>
+            <h3>{{ item.title }}</h3>
+            <p>{{ item.body }}</p>
           </article>
         </div>
       </section>
     </main>
 
     <footer class="welcome-footer">
-      <p>{{ content.footerDisclaimer }}</p>
+      <p>
+        This page provides educational information and AI-assisted screening support. It does not
+        replace professional medical diagnosis or treatment.
+      </p>
     </footer>
+
+    <div v-if="!currentUser && showAuthOverlay" class="auth-overlay">
+      <div class="auth-overlay-backdrop" @click="$emit('close-auth')"></div>
+      <div class="auth-overlay-card">
+        <button type="button" class="auth-close" @click="$emit('close-auth')">x</button>
+        <AuthPanel
+          :mode="authMode"
+          :role="authRole"
+          :form="authForm"
+          :loading="authLoading"
+          :message="authMessage"
+          @change-mode="$emit('set-auth-mode', $event)"
+          @change-role="$emit('set-auth-role', $event)"
+          @update-field="$emit('update-auth-field', $event)"
+          @login="$emit('login')"
+          @signup="$emit('signup')"
+        />
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
+import AuthPanel from './AuthPanel.vue'
 import heroImageUrl from '../assets/tb-xray-placeholder.webp'
 
-defineEmits(['start-analysis'])
+defineProps({
+  doctors: {
+    type: Array,
+    default: () => [],
+  },
+  currentUser: {
+    type: Object,
+    default: null,
+  },
+  authMode: {
+    type: String,
+    default: 'login',
+  },
+  authRole: {
+    type: String,
+    default: 'patient',
+  },
+  authForm: {
+    type: Object,
+    required: true,
+  },
+  authLoading: {
+    type: Boolean,
+    default: false,
+  },
+  authMessage: {
+    type: String,
+    default: '',
+  },
+  showAuthOverlay: {
+    type: Boolean,
+    default: false,
+  },
+})
+
+defineEmits([
+  'open-patient',
+  'open-doctor',
+  'open-report',
+  'set-auth-mode',
+  'set-auth-role',
+  'update-auth-field',
+  'login',
+  'signup',
+  'logout',
+  'close-auth',
+])
 
 const navItems = [
   { key: 'home', label: 'Home' },
   { key: 'about', label: 'About TB' },
   { key: 'symptoms', label: 'Symptoms' },
   { key: 'risk', label: 'Risk Factors' },
-  { key: 'detection', label: 'Detection' },
+  { key: 'detection', label: 'Doctors' },
 ]
 
-const iconMap = {
-  stethoscope: '\u{1FA7A}',
-  lungs: '\u{1FAC1}',
-  thermometer: '\u{1F321}\uFE0F',
-  moon: '\u{1F319}',
-  scale: '\u2696\uFE0F',
-  'battery-low': '\u{1F50B}',
-  users: '\u{1F465}',
-  'shield-alert': '\u{1F6E1}\uFE0F',
-  cigarette: '\u{1F6AC}',
-  apple: '\u{1F34E}',
-  'heart-pulse': '\u{1F493}',
-  building: '\u{1F3E5}',
-  upload: '\u{1F4E4}',
-  brain: '\u{1F9E0}',
-  chart: '\u{1F4CA}',
-  shield: '\u2705',
-}
-
 const content = {
-  hero: {
-    title: 'Early Detection of Tuberculosis Saves Lives',
-    description:
-      'Tuberculosis is a serious infectious disease that mainly affects the lungs. Early screening, symptom awareness, and timely medical review can help improve outcomes and reduce transmission.',
-  },
   whatIsTb: [
     {
       title: 'Definition',
-      body: 'Tuberculosis, or TB, is an infection caused by Mycobacterium tuberculosis. It most often affects the lungs, but it can also spread to other parts of the body.',
+      body: 'Tuberculosis is an infectious disease caused by Mycobacterium tuberculosis and it commonly affects the lungs.',
     },
     {
       title: 'How it spreads',
-      body: 'TB spreads through the air when a person with active lung TB coughs, sneezes, speaks, or sings. People nearby may inhale the bacteria.',
+      body: 'TB spreads through the air when a person with active lung TB coughs, sneezes, or speaks near others.',
     },
     {
       title: 'Why early detection matters',
-      body: 'Finding TB early helps start treatment sooner, reduces complications, and lowers the risk of passing the infection to others.',
+      body: 'Finding TB early supports faster treatment, fewer complications, and lower transmission risk.',
     },
   ],
   symptoms: [
-    {
-      title: 'Persistent Cough',
-      body: 'A cough lasting more than two to three weeks is one of the most common warning signs of pulmonary TB.',
-      icon: 'stethoscope',
-    },
-    {
-      title: 'Chest Pain or Breathing Discomfort',
-      body: 'Some people experience chest pain or discomfort while breathing or coughing.',
-      icon: 'lungs',
-    },
-    {
-      title: 'Fever',
-      body: 'Low-grade or recurring fever is frequently reported, especially later in the day.',
-      icon: 'thermometer',
-    },
-    {
-      title: 'Night Sweats',
-      body: 'Excessive sweating during sleep can be an important symptom associated with active TB infection.',
-      icon: 'moon',
-    },
-    {
-      title: 'Weight Loss',
-      body: 'Unexplained weight loss and loss of appetite may happen as the illness progresses.',
-      icon: 'scale',
-    },
-    {
-      title: 'Fatigue',
-      body: 'Ongoing tiredness or weakness may appear along with other symptoms.',
-      icon: 'battery-low',
-    },
+    { title: 'Persistent Cough', body: 'A cough lasting more than two to three weeks is a common warning sign.', icon: 'S' },
+    { title: 'Fever', body: 'Low-grade or recurring fever can be associated with active TB infection.', icon: 'F' },
+    { title: 'Night Sweats', body: 'Excessive sweating during sleep is a frequent symptom reported in TB cases.', icon: 'N' },
+    { title: 'Weight Loss', body: 'Unexplained weight loss and loss of appetite should not be ignored.', icon: 'W' },
+    { title: 'Chest Discomfort', body: 'Breathing discomfort or chest pain may accompany pulmonary disease.', icon: 'C' },
+    { title: 'Fatigue', body: 'Persistent tiredness may appear with other respiratory symptoms.', icon: 'T' },
   ],
   riskFactors: [
-    {
-      title: 'Close Contact with TB Patients',
-      body: 'Living or spending a lot of time with someone who has active TB increases the chance of infection.',
-      icon: 'users',
-    },
-    {
-      title: 'Weak Immune System',
-      body: 'Conditions that weaken immunity can make it easier for latent TB to become active disease.',
-      icon: 'shield-alert',
-    },
-    {
-      title: 'Smoking',
-      body: 'Smoking damages the lungs and can increase vulnerability to respiratory infections, including TB.',
-      icon: 'cigarette',
-    },
-    {
-      title: 'Malnutrition',
-      body: "Poor nutrition may reduce the body's ability to fight infection effectively.",
-      icon: 'apple',
-    },
-    {
-      title: 'Previous TB History',
-      body: 'People with a previous TB infection or incomplete treatment history may need closer follow-up.',
-      icon: 'heart-pulse',
-    },
-    {
-      title: 'Crowded Settings',
-      body: 'Poorly ventilated or crowded environments can raise the risk of airborne transmission.',
-      icon: 'building',
-    },
+    { title: 'TB Contact', body: 'Close contact with a person who has TB raises exposure risk.', icon: 'T' },
+    { title: 'Previous TB', body: 'History of prior TB can require closer surveillance and follow-up.', icon: 'P' },
+    { title: 'Smoking', body: 'Smoking damages the lungs and increases respiratory vulnerability.', icon: 'S' },
+    { title: 'Weak Immunity', body: 'Reduced immunity can increase the chance of active disease.', icon: 'I' },
+    { title: 'Malnutrition', body: 'Poor nutrition may reduce the body ability to resist infection.', icon: 'M' },
+    { title: 'Crowded Areas', body: 'Crowded, poorly ventilated settings increase airborne transmission risk.', icon: 'A' },
   ],
-  detectionSteps: [
-    {
-      title: 'Upload Chest X-ray',
-      body: 'The clinician or user provides a chest X-ray image for review in the detection workflow.',
-      icon: 'upload',
-    },
-    {
-      title: 'AI Image Analysis',
-      body: 'The system analyzes visual patterns that may be associated with tuberculosis findings.',
-      icon: 'brain',
-    },
-    {
-      title: 'Prediction Result',
-      body: 'The model returns a prediction that can support screening and clinical decision-making.',
-      icon: 'chart',
-    },
-    {
-      title: 'Medical Follow-up',
-      body: 'Results should be interpreted by healthcare professionals together with symptoms and medical history.',
-      icon: 'shield',
-    },
-  ],
-  footerDisclaimer:
-    'This page provides educational information and AI-assisted screening support. It does not replace professional medical diagnosis or treatment.',
 }
 
-const searchQuery = ref('')
+const detectionSteps = [
+  { title: 'Login or Sign Up', body: 'Patients sign up before booking. Doctors log in with accounts stored in the database.' },
+  { title: 'Choose doctor and booking slot', body: 'Logged-in patients pick a doctor and an exact date and time for the visit.' },
+  { title: 'Doctor receives bookings', body: 'New patient bookings appear only in the assigned doctor dashboard.' },
+  { title: 'Validation and report', body: 'Doctors validate or override AI results, then the patient receives a report and follow-up plan.' },
+]
+
 const homeSection = ref(null)
 const aboutSection = ref(null)
 const symptomsSection = ref(null)
 const riskSection = ref(null)
 const detectionSection = ref(null)
-
-const normalizedQuery = computed(() => searchQuery.value.trim().toLowerCase())
-
-function matchesQuery(item) {
-  if (!normalizedQuery.value) {
-    return true
-  }
-
-  return Object.values(item).some((value) =>
-    typeof value === 'string' && value.toLowerCase().includes(normalizedQuery.value)
-  )
-}
-
-const filteredWhatIsTb = computed(() => content.whatIsTb.filter(matchesQuery))
-const filteredSymptoms = computed(() => content.symptoms.filter(matchesQuery))
-const filteredRiskFactors = computed(() => content.riskFactors.filter(matchesQuery))
-const filteredDetectionSteps = computed(() => content.detectionSteps.filter(matchesQuery))
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function highlightText(value) {
-  if (!value || !normalizedQuery.value) {
-    return value || ''
-  }
-
-  const pattern = new RegExp(`(${escapeRegExp(normalizedQuery.value)})`, 'gi')
-  return value.replace(pattern, '<mark>$1</mark>')
-}
-
-function iconSymbol(icon) {
-  return iconMap[icon] || '\u2022'
-}
+const doctorsSection = ref(null)
 
 function scrollToSection(section) {
   const sectionMap = {
@@ -319,6 +365,7 @@ function scrollToSection(section) {
     symptoms: symptomsSection,
     risk: riskSection,
     detection: detectionSection,
+    doctors: doctorsSection,
   }
 
   sectionMap[section]?.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })

@@ -14,30 +14,22 @@
       </div>
 
       <div class="result-block">
-        <h3 class="result-subtitle">Symptoms</h3>
+        <h3 class="result-subtitle">Workflow Status</h3>
         <div class="result-grid">
-          <p><strong>Cough:</strong> {{ result.cough }}</p>
-          <p><strong>Fever:</strong> {{ result.fever }}</p>
-          <p><strong>Night sweats:</strong> {{ result.night_sweats }}</p>
-          <p><strong>Weight loss:</strong> {{ result.weight_loss }}</p>
+          <p><strong>Chosen doctor:</strong> {{ result.assignedDoctor?.name || '-' }}</p>
+          <p><strong>Appointment:</strong> {{ result.appointment || '-' }}</p>
+          <p><strong>Priority:</strong> {{ result.priority }}</p>
+          <p><strong>Doctor validation:</strong> {{ result.review?.status || 'Pending doctor validation' }}</p>
         </div>
       </div>
 
       <div class="result-block">
-        <h3 class="result-subtitle">Risk Factors</h3>
+        <h3 class="result-subtitle">AI Result</h3>
         <div class="result-grid">
-          <p><strong>Smoking:</strong> {{ result.smoking }}</p>
-          <p><strong>Previous TB:</strong> {{ result.previous_tb }}</p>
-          <p><strong>Contact with TB patient:</strong> {{ result.contact_with_tb_patient }}</p>
-        </div>
-      </div>
-
-      <div class="result-block">
-        <h3 class="result-subtitle">X-ray Details</h3>
-        <div class="result-grid">
-          <p><strong>Scan date:</strong> {{ result.scan_date || 'Not specified' }}</p>
           <p><strong>Diagnosis:</strong> {{ result.result }}</p>
           <p><strong>Confidence:</strong> {{ result.confidence }}%</p>
+          <p><strong>Scan date:</strong> {{ result.scan_date || 'Not specified' }}</p>
+          <p><strong>Follow-up:</strong> {{ result.review?.followUp || 'Doctor review pending' }}</p>
         </div>
       </div>
     </div>
@@ -85,12 +77,7 @@ function closeImage() {
 }
 
 function handleZoom(event) {
-  if (event.deltaY < 0) {
-    zoom.value += 0.1
-  } else {
-    zoom.value -= 0.1
-  }
-
+  zoom.value = event.deltaY < 0 ? zoom.value + 0.1 : zoom.value - 0.1
   zoom.value = Math.max(1, Math.min(zoom.value, 3))
 }
 </script>

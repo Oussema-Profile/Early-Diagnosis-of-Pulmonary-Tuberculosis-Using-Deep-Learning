@@ -2,9 +2,9 @@
   <div class="card">
     <h2 class="section-title">Patient Information</h2>
 
-    <form @submit.prevent="submitForm" class="patient-form">
+    <form class="patient-form" @submit.prevent="submitForm">
       <section class="form-section">
-        <div class="section-header section-blue">Section 1 - Patient Info</div>
+        <div class="section-header section-blue">Section 1 - Patient Account</div>
         <div class="form-grid">
           <div class="form-group">
             <label>Name</label>
@@ -27,6 +27,24 @@
               <option value="">Select gender</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Choose doctor</label>
+            <select :value="selectedDoctorId" @change="$emit('update:doctorId', $event.target.value)">
+              <option v-for="doctor in doctors" :key="doctor.id" :value="doctor.id">
+                {{ doctor.name }} - {{ doctor.location }}
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Appointment slot</label>
+            <select :value="selectedAppointment" @change="$emit('update:appointment', $event.target.value)">
+              <option v-for="slot in appointmentSlots" :key="slot" :value="slot">
+                {{ slot }}
+              </option>
             </select>
           </div>
         </div>
@@ -156,9 +174,25 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  doctors: {
+    type: Array,
+    default: () => [],
+  },
+  appointmentSlots: {
+    type: Array,
+    default: () => [],
+  },
+  selectedDoctorId: {
+    type: String,
+    default: '',
+  },
+  selectedAppointment: {
+    type: String,
+    default: '',
+  },
 })
 
-const emit = defineEmits(['submit', 'file-selected'])
+const emit = defineEmits(['submit', 'file-selected', 'cancel', 'update:doctorId', 'update:appointment'])
 
 const defaultValues = {
   name: '',
@@ -197,8 +231,7 @@ watch(
 )
 
 function handleFileChange(event) {
-  const file = event.target.files[0]
-  emit('file-selected', file)
+  emit('file-selected', event.target.files[0] || null)
 }
 
 function submitForm() {

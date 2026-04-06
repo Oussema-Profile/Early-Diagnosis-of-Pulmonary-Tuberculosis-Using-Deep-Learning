@@ -21,6 +21,7 @@ models.Base.metadata.create_all(bind=engine)
 ensure_patient_schema()
 db_for_seed = SessionLocal()
 try:
+    crud.seed_doctors(db_for_seed)
     crud.seed_health_content(db_for_seed)
 finally:
     db_for_seed.close()
@@ -55,27 +56,8 @@ def get_db():
 def build_image_url(request: Request, image_path: str | None):
     if not image_path:
         return None
-
     filename = os.path.basename(image_path.replace("\\", "/"))
     return str(request.url_for("uploads", path=filename))
-
-
-def build_upload_url(request: Request, filename: str | None):
-    if not filename:
-        return None
-    return str(request.url_for("uploads", path=filename))
-
-
-def find_example_file(*tokens: str):
-    if not os.path.isdir(UPLOAD_DIR):
-        return None
-
-    filenames = sorted(os.listdir(UPLOAD_DIR))
-    for filename in filenames:
-        lowered = filename.lower()
-        if all(token.lower() in lowered for token in tokens):
-            return filename
-    return None
 
 
 def delete_image_file(image_path: str | None):
@@ -84,7 +66,6 @@ def delete_image_file(image_path: str | None):
 
     normalized_path = image_path.replace("\\", "/")
     filename = os.path.basename(normalized_path)
-
     candidate_paths = []
 
     if os.path.isabs(image_path):
@@ -102,6 +83,20 @@ def delete_image_file(image_path: str | None):
     for candidate_path in dict.fromkeys(candidate_paths):
         if os.path.exists(candidate_path):
             os.remove(candidate_path)
+
+
+def serialize_user(user):
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "role": user.role,
+        "specialty": user.specialty,
+        "location": user.location,
+        "availability": user.availability,
+        "languages": user.languages,
+        "description": user.description,
+    }
 
 
 def serialize_patient(patient, request: Request):
@@ -124,63 +119,37 @@ def serialize_patient(patient, request: Request):
         "confidence": patient.confidence,
         "image_path": patient.image_path,
         "image_url": build_image_url(request, patient.image_path),
+        "doctor_id": patient.doctor_id,
+        "patient_user_id": patient.patient_user_id,
+        "appointment_datetime": patient.appointment_datetime,
+        "doctor": serialize_user(patient.doctor) if patient.doctor else None,
     }
 
 
-@app.get("/welcome-content")
-def get_welcome_content(request: Request, db: Session = Depends(get_db)):
-    rows = crud.get_health_content(db)
+@app.post("/auth/signup")
+def signup(payload: schemas.UserSignup, db: Session = Depends(get_db)):
+    if payload.role not in {"patient"}:
+        raise HTTPException(status_code=400, detail="Only patient signup is allowed here")
 
-    grouped = {
-        "what_is_tb": [],
-        "symptoms": [],
-        "risk_factors": [],
-        "detection_steps": [],
-        "footer": [],
-    }
+    existing = crud.get_user_by_email(db, payload.email)
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already exists")
 
-    for row in rows:
-        if row.section in grouped:
-            grouped[row.section].append(
-                {
-                    "title": row.title,
-                    "body": row.body,
-                    "icon": row.icon,
-                    "image_url": build_image_url(request, row.image_path),
-                }
-            )
+    user = crud.create_user(db, payload)
+    return serialize_user(user)
 
-    examples = [
-        {
-            "title": "Normal lung",
-            "caption": "Reference chest X-ray with no major tuberculosis findings.",
-            "image_url": build_upload_url(request, find_example_file("_h")),
-        },
-        {
-            "title": "Tuberculosis infected lung",
-            "caption": "Example chest X-ray suggestive of tuberculosis-related abnormalities.",
-            "image_url": build_upload_url(request, find_example_file("_tb")),
-        },
-        {
-            "title": "Abnormal non-TB",
-            "caption": "Example abnormal chest X-ray without tuberculosis classification.",
-            "image_url": build_upload_url(request, find_example_file("_s")),
-        },
-    ]
 
-    return {
-        "hero": {
-            "title": "Early Detection of Tuberculosis Saves Lives",
-            "description": "AI-powered chest X-ray analysis helps doctors review pulmonary findings quickly and support earlier clinical decision-making.",
-            "image_url": build_upload_url(request, find_example_file("_tb") or find_example_file("_h")),
-        },
-        "what_is_tb": grouped["what_is_tb"],
-        "symptoms": grouped["symptoms"],
-        "risk_factors": grouped["risk_factors"],
-        "detection_steps": grouped["detection_steps"],
-        "xray_examples": examples,
-        "footer_disclaimer": grouped["footer"][0]["body"] if grouped["footer"] else "",
-    }
+@app.post("/auth/login")
+def login(payload: schemas.UserLogin, db: Session = Depends(get_db)):
+    user = crud.authenticate_user(db, payload)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    return serialize_user(user)
+
+
+@app.get("/doctors")
+def get_doctors(db: Session = Depends(get_db)):
+    return [serialize_user(doctor) for doctor in crud.get_doctors(db)]
 
 
 @app.post("/predict")
@@ -199,6 +168,9 @@ async def analyze(
     contact_with_tb_patient: str = Form("No"),
     xray_type: str = Form(""),
     scan_date: str = Form(""),
+    doctor_id: int = Form(...),
+    patient_user_id: int = Form(...),
+    appointment_datetime: str = Form(""),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     use_preprocessing: bool = True,
@@ -228,15 +200,22 @@ async def analyze(
         result=prediction_data["prediction"],
         confidence=prediction_data["confidence"],
         image_path=f"uploads/{filename}",
+        doctor_id=doctor_id,
+        patient_user_id=patient_user_id,
+        appointment_datetime=appointment_datetime or None,
     )
     db_patient = crud.create_patient(db, patient)
-
     return serialize_patient(db_patient, request)
 
 
 @app.get("/patients")
-def get_patients(request: Request, db: Session = Depends(get_db)):
-    patients = crud.get_patients(db)
+def get_patients(
+    request: Request,
+    doctor_id: int | None = None,
+    patient_user_id: int | None = None,
+    db: Session = Depends(get_db),
+):
+    patients = crud.get_patients(db, doctor_id=doctor_id, patient_user_id=patient_user_id)
     return [serialize_patient(patient, request) for patient in patients]
 
 
@@ -257,12 +236,14 @@ async def update_patient(
     contact_with_tb_patient: str = Form("No"),
     xray_type: str = Form(""),
     scan_date: str = Form(""),
+    doctor_id: int = Form(...),
+    patient_user_id: int = Form(...),
+    appointment_datetime: str = Form(""),
     file: UploadFile = File(None),
     db: Session = Depends(get_db),
     use_preprocessing: bool = True,
 ):
     patient = crud.get_patient_by_id(db, patient_id)
-
     if not patient:
         raise HTTPException(status_code=404, detail="Patient not found")
 
@@ -279,10 +260,12 @@ async def update_patient(
     patient.contact_with_tb_patient = contact_with_tb_patient
     patient.xray_type = xray_type or None
     patient.scan_date = scan_date or None
+    patient.doctor_id = doctor_id
+    patient.patient_user_id = patient_user_id
+    patient.appointment_datetime = appointment_datetime or None
 
     if file:
         delete_image_file(patient.image_path)
-
         filename = f"{uuid.uuid4()}_{file.filename}"
         absolute_filepath = os.path.join(UPLOAD_DIR, filename)
 
@@ -290,23 +273,19 @@ async def update_patient(
             shutil.copyfileobj(file.file, buffer)
 
         prediction_data = predict_image(absolute_filepath, use_preprocessing)
-
         patient.image_path = f"uploads/{filename}"
         patient.result = prediction_data["prediction"]
         patient.confidence = prediction_data["confidence"]
 
     db.commit()
     db.refresh(patient)
-
     return serialize_patient(patient, request)
 
 
 @app.delete("/patients/{id}")
 def delete_patient(id: int, db: Session = Depends(get_db)):
     patient = crud.get_patient_by_id(db, id)
-
     if patient:
         delete_image_file(patient.image_path)
-
     crud.delete_patient(db, id)
     return {"message": "deleted"}
