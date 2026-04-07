@@ -1,19 +1,8 @@
 <template>
-  <WelcomePage
-    v-if="currentView === 'welcome'"
-    @start-analysis="currentView = 'analysis'"
-  />
-
-  <div v-else class="app-container">
+  <div class="app-container">
     <DoctorHeader />
 
     <main class="main-content">
-      <div class="dashboard-topbar">
-        <button type="button" class="secondary-outline-btn" @click="currentView = 'welcome'">
-          Back To Welcome Page
-        </button>
-      </div>
-
       <PatientForm
         :resetKey="formResetKey"
         :formData="formData"
@@ -32,6 +21,47 @@
         @delete="handleDelete"
       />
     </main>
+
+    <div
+      v-if="deleteDialogOpen"
+      class="confirm-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-dialog-title"
+      @click.self="closeDeleteDialog"
+    >
+      <div class="confirm-dialog">
+        <div class="confirm-icon">!</div>
+        <div class="confirm-copy">
+          <h2 id="delete-dialog-title">Delete patient record?</h2>
+          <p>
+            This will remove
+            <strong>{{ pendingDeletePatient?.name || 'this patient' }}</strong>
+            and the linked X-ray image from the saved analyses.
+          </p>
+          <p v-if="deleteError" class="dialog-error">{{ deleteError }}</p>
+        </div>
+
+        <div class="confirm-actions">
+          <button
+            type="button"
+            class="dialog-secondary-btn"
+            :disabled="deleting"
+            @click="closeDeleteDialog"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="dialog-danger-btn"
+            :disabled="deleting"
+            @click="confirmDelete"
+          >
+            {{ deleting ? 'Deleting...' : 'Delete' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -41,10 +71,8 @@ import DoctorHeader from './components/DoctorHeader.vue'
 import PatientForm from './components/PatientForm.vue'
 import ResultCard from './components/ResultCard.vue'
 import PatientTable from './components/PatientTable.vue'
-import WelcomePage from './components/WelcomePage.vue'
 import api from './services/api'
 
-const currentView = ref('welcome')
 const loading = ref(false)
 const selectedFile = ref(null)
 const latestResult = ref(null)
@@ -52,6 +80,10 @@ const patients = ref([])
 const isEditing = ref(false)
 const editingId = ref(null)
 const formResetKey = ref(0)
+const deleteDialogOpen = ref(false)
+const pendingDeletePatient = ref(null)
+const deleting = ref(false)
+const deleteError = ref('')
 
 const formData = reactive({
   name: '',
@@ -112,7 +144,6 @@ async function handleSubmit(data) {
     }
 
     latestResult.value = response.data
-    currentView.value = 'analysis'
 
     await fetchPatients()
     resetForm()
@@ -126,7 +157,6 @@ async function handleSubmit(data) {
 }
 
 function handleEdit(patient) {
-  currentView.value = 'analysis'
   formData.name = patient.name
   formData.age = patient.age
   formData.email = patient.email
@@ -145,11 +175,30 @@ function handleEdit(patient) {
   selectedFile.value = null
 }
 
-async function handleDelete(id) {
-  const confirmed = window.confirm('Are you sure you want to delete this patient and the image?')
-  if (!confirmed) {
+function handleDelete(id) {
+  pendingDeletePatient.value = patients.value.find((patient) => patient.id === id) || { id }
+  deleteError.value = ''
+  deleteDialogOpen.value = true
+}
+
+function closeDeleteDialog() {
+  if (deleting.value) {
     return
   }
+
+  deleteDialogOpen.value = false
+  pendingDeletePatient.value = null
+  deleteError.value = ''
+}
+
+async function confirmDelete() {
+  if (!pendingDeletePatient.value) {
+    return
+  }
+
+  const id = pendingDeletePatient.value.id
+  deleting.value = true
+  deleteError.value = ''
 
   try {
     await api.delete(`/patients/${id}`)
@@ -158,9 +207,14 @@ async function handleDelete(id) {
     if (editingId.value === id) {
       handleCancel()
     }
+
+    deleteDialogOpen.value = false
+    pendingDeletePatient.value = null
   } catch (error) {
     console.error('Error deleting patient:', error)
-    alert('Failed to delete patient.')
+    deleteError.value = 'Failed to delete patient. Please try again.'
+  } finally {
+    deleting.value = false
   }
 }
 
