@@ -158,7 +158,7 @@ const props = defineProps({
   },
 })
 
-const emit = defineEmits(['submit', 'file-selected'])
+const emit = defineEmits(['submit', 'file-selected', 'cancel'])
 
 const defaultValues = {
   name: '',

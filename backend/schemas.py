@@ -3,7 +3,6 @@ from typing import Dict
 
 class PredictionResponse(BaseModel):
     prediction: str
-    confidence: float
     probabilities: Dict[str, float]
 
 class PatientCreate(BaseModel):
@@ -21,5 +20,4 @@ class PatientCreate(BaseModel):
     xray_type: str | None = None
     scan_date: str | None = None
     result: str
-    confidence: float
     image_path: str

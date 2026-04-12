@@ -121,7 +121,6 @@ def serialize_patient(patient, request: Request):
         "xray_type": patient.xray_type,
         "scan_date": patient.scan_date,
         "result": patient.result,
-        "confidence": patient.confidence,
         "image_path": patient.image_path,
         "image_url": build_image_url(request, patient.image_path),
     }
@@ -226,7 +225,6 @@ async def analyze(
         xray_type=xray_type or None,
         scan_date=scan_date or None,
         result=prediction_data["prediction"],
-        confidence=prediction_data["confidence"],
         image_path=f"uploads/{filename}",
     )
     db_patient = crud.create_patient(db, patient)
@@ -293,7 +291,6 @@ async def update_patient(
 
         patient.image_path = f"uploads/{filename}"
         patient.result = prediction_data["prediction"]
-        patient.confidence = prediction_data["confidence"]
 
     db.commit()
     db.refresh(patient)

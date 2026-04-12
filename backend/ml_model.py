@@ -146,7 +146,6 @@ def predict_image(image_path, use_preprocessing=True):
 
     return {
         "prediction": CLASSES[pred_idx],
-        "confidence": round(float(probs[pred_idx] * 100), 2),
         "probabilities": {
             CLASSES[i]: round(float(p * 100), 2)
             for i, p in enumerate(probs)

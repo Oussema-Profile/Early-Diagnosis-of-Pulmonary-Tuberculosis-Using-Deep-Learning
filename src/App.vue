@@ -1,24 +1,40 @@
 <template>
   <div class="app-container">
-    <DoctorHeader />
+    <DoctorHeader
+      :activeView="activeView"
+      @change-view="changeView"
+    />
 
     <main class="main-content">
-      <PatientForm
-        :resetKey="formResetKey"
-        :formData="formData"
-        :loading="loading"
-        :isEditing="isEditing"
-        @submit="handleSubmit"
-        @file-selected="handleFileSelected"
-        @cancel="handleCancel"
-      />
+      <section v-if="activeView === 'analysis'" class="page-stack">
+        <PatientForm
+          :resetKey="formResetKey"
+          :formData="formData"
+          :loading="loading"
+          :isEditing="isEditing"
+          @submit="handleSubmit"
+          @file-selected="handleFileSelected"
+          @cancel="handleCancel"
+        />
 
-      <ResultCard :result="latestResult" />
+        <ResultCard :result="latestResult" />
+      </section>
 
       <PatientTable
+        v-else-if="activeView === 'results'"
         :patients="patients"
         @edit="handleEdit"
         @delete="handleDelete"
+      />
+
+      <StatisticsCharts
+        v-else-if="activeView === 'statistics'"
+        :patients="patients"
+      />
+
+      <PatientContacts
+        v-else-if="activeView === 'contacts'"
+        :patients="patients"
       />
     </main>
 
@@ -71,8 +87,11 @@ import DoctorHeader from './components/DoctorHeader.vue'
 import PatientForm from './components/PatientForm.vue'
 import ResultCard from './components/ResultCard.vue'
 import PatientTable from './components/PatientTable.vue'
+import StatisticsCharts from './components/StatisticsCharts.vue'
+import PatientContacts from './components/PatientContacts.vue'
 import api from './services/api'
 
+const activeView = ref('analysis')
 const loading = ref(false)
 const selectedFile = ref(null)
 const latestResult = ref(null)
@@ -99,6 +118,14 @@ const formData = reactive({
   contact_with_tb_patient: 'No',
   scan_date: '',
 })
+
+function changeView(view) {
+  activeView.value = view
+
+  if (view !== 'analysis') {
+    latestResult.value = null
+  }
+}
 
 function handleFileSelected(file) {
   selectedFile.value = file
@@ -143,12 +170,12 @@ async function handleSubmit(data) {
       response = await api.post('/predict', fd)
     }
 
-    latestResult.value = response.data
-
     await fetchPatients()
     resetForm()
     isEditing.value = false
     editingId.value = null
+    latestResult.value = null
+    activeView.value = 'results'
   } catch (error) {
     console.error('Error saving patient:', error)
   } finally {
@@ -173,6 +200,7 @@ function handleEdit(patient) {
   isEditing.value = true
   editingId.value = patient.id
   selectedFile.value = null
+  activeView.value = 'analysis'
 }
 
 function handleDelete(id) {

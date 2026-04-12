@@ -153,8 +153,8 @@ def seed_health_content(db: Session):
         ),
         models.HealthContent(
             section="detection_steps",
-            title="Result with confidence",
-            body="The system returns a class prediction with confidence to support clinical review.",
+            title="Clinical review result",
+            body="The system returns a class prediction to support clinical review.",
             icon="chart",
             display_order=3,
         ),

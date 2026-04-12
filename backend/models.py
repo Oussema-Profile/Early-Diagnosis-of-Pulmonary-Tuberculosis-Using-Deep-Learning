@@ -23,7 +23,6 @@ class Patient(Base):
     xray_type = Column(String, nullable=True)
     scan_date = Column(String, nullable=True)
     result = Column(String)
-    confidence = Column(Integer)
     image_path = Column(String, nullable=True)
 
 

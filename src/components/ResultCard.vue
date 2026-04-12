@@ -37,7 +37,6 @@
         <div class="result-grid">
           <p><strong>Scan date:</strong> {{ result.scan_date || 'Not specified' }}</p>
           <p><strong>Diagnosis:</strong> {{ result.result }}</p>
-          <p><strong>Confidence:</strong> {{ result.confidence }}%</p>
         </div>
       </div>
     </div>

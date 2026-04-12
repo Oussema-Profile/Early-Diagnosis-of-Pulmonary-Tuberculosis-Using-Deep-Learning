@@ -16,7 +16,6 @@
             <th>Email</th>
             <th>Scan Date</th>
             <th>Result</th>
-            <th>Confidence</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -28,7 +27,6 @@
             <td>{{ patient.email }}</td>
             <td>{{ patient.scan_date || '-' }}</td>
             <td>{{ patient.result }}</td>
-            <td>{{ patient.confidence }}%</td>
             <td class="actions-cell">
               <button class="edit-btn" @click="$emit('edit', patient)">Modify</button>
               <button class="delete-btn" @click="$emit('delete', patient.id)">Delete</button>
