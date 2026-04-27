@@ -15,6 +15,9 @@
       >
         {{ item.label }}
       </button>
+      <button type="button" class="nav-action-btn" @click="$emit('open-visit-modal')">
+        Next Visit
+      </button>
     </nav>
   </header>
 </template>
@@ -27,9 +30,10 @@ defineProps({
   },
 })
 
-defineEmits(['change-view'])
+defineEmits(['change-view', 'open-visit-modal'])
 
 const navItems = [
+  { id: 'welcome', label: 'Home' },
   { id: 'analysis', label: 'New Analysis' },
   { id: 'results', label: 'Results' },
   { id: 'statistics', label: 'Statistics' },

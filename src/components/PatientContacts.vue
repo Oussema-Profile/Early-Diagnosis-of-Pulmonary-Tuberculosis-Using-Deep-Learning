@@ -14,6 +14,8 @@
       />
     </div>
 
+    <p v-if="scheduleError" class="dialog-error">{{ scheduleError }}</p>
+
     <div v-if="filteredPatients.length === 0" class="empty-state">
       No matching patient contacts.
     </div>
@@ -34,24 +36,42 @@
 
         <div class="contact-schedule">
           <span>New visit</span>
-          <strong v-if="scheduledVisits[patient.id]">{{ formatDate(scheduledVisits[patient.id]) }}</strong>
+          <strong v-if="patient.scheduled_visit">
+            {{ formatAppointment(patient.scheduled_visit, patient.scheduled_visit_time) }}
+          </strong>
           <button
             v-if="editingVisitId !== patient.id"
             type="button"
             class="schedule-btn"
             @click="startScheduling(patient.id)"
           >
-            {{ scheduledVisits[patient.id] ? 'Change date' : 'Fix date' }}
+            {{ patient.scheduled_visit ? 'Change date' : 'Fix date' }}
           </button>
           <input
             v-else
-            :value="scheduledVisits[patient.id] || today"
+            :value="patient.scheduled_visit || today"
             type="date"
             class="visit-date-input"
             :min="today"
-            @change="saveVisitDate(patient.id, $event.target.value)"
-            @blur="editingVisitId = null"
+            @change="draftVisitDate = $event.target.value"
           />
+          <input
+            v-if="editingVisitId === patient.id"
+            v-model="draftVisitTime"
+            type="time"
+            min="09:00"
+            max="18:00"
+            step="1800"
+            class="visit-time-input"
+          />
+          <button
+            v-if="editingVisitId === patient.id"
+            type="button"
+            class="schedule-btn"
+            @click="saveVisitDate(patient.id)"
+          >
+            Save
+          </button>
         </div>
 
         <span class="contact-result">{{ patient.result || 'Pending' }}</span>
@@ -61,19 +81,25 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps({
   patients: {
     type: Array,
     required: true,
   },
+  scheduleError: {
+    type: String,
+    default: '',
+  },
 })
 
 const searchTerm = ref('')
 const editingVisitId = ref(null)
-const scheduledVisits = ref({})
+const draftVisitDate = ref('')
+const draftVisitTime = ref('09:00')
 const today = new Date().toISOString().slice(0, 10)
+const emit = defineEmits(['visit-updated'])
 
 const filteredPatients = computed(() => {
   const term = searchTerm.value.trim().toLowerCase()
@@ -110,40 +136,50 @@ function formatDate(value) {
   return date.toLocaleDateString()
 }
 
-function startScheduling(patientId) {
-  editingVisitId.value = patientId
+function formatAppointment(date, time) {
+  return time ? `${formatDate(date)} at ${formatTime(time)}` : formatDate(date)
 }
 
-function saveVisitDate(patientId, value) {
-  if (!value) {
+function startScheduling(patientId) {
+  const patient = props.patients.find((item) => item.id === patientId)
+  editingVisitId.value = patientId
+  draftVisitDate.value = patient?.scheduled_visit || today
+  draftVisitTime.value = patient?.scheduled_visit_time || '09:00'
+}
+
+function saveVisitDate(patientId) {
+  if (!draftVisitDate.value) {
     editingVisitId.value = null
     return
   }
 
-  scheduledVisits.value = {
-    ...scheduledVisits.value,
-    [patientId]: value,
+  if (!isClinicTime(draftVisitTime.value)) {
+    return
   }
+
+  emit('visit-updated', {
+    patientId,
+    scheduledVisit: draftVisitDate.value,
+    scheduledVisitTime: draftVisitTime.value,
+  })
   editingVisitId.value = null
 }
 
-onMounted(() => {
-  const savedVisits = window.localStorage.getItem('patientScheduledVisits')
+function isClinicTime(value) {
+  return value >= '09:00' && value <= '18:00'
+}
 
-  if (savedVisits) {
-    try {
-      scheduledVisits.value = JSON.parse(savedVisits)
-    } catch (error) {
-      scheduledVisits.value = {}
-    }
+function formatTime(value) {
+  const [hourPart, minutePart = '00'] = String(value).split(':')
+  const hours = Number(hourPart)
+  const minutes = Number(minutePart)
+
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) {
+    return value
   }
-})
 
-watch(
-  scheduledVisits,
-  (value) => {
-    window.localStorage.setItem('patientScheduledVisits', JSON.stringify(value))
-  },
-  { deep: true }
-)
+  const period = hours >= 12 ? 'PM' : 'AM'
+  const displayHour = hours % 12 || 12
+  return `${String(displayHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`
+}
 </script>

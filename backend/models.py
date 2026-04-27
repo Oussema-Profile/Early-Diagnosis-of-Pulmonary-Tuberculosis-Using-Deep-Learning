@@ -22,17 +22,25 @@ class Patient(Base):
     contact_with_tb_patient = Column(String, nullable=True)
     xray_type = Column(String, nullable=True)
     scan_date = Column(String, nullable=True)
+    scheduled_visit = Column(String, nullable=True)
+    scheduled_visit_time = Column(String, nullable=True)
     result = Column(String)
     image_path = Column(String, nullable=True)
 
 
-class HealthContent(Base):
-    __tablename__ = "health_content"
+class FirstTimePatient(Base):
+    __tablename__ = "first_time_patient"
 
     id = Column(Integer, primary_key=True, index=True)
-    section = Column(String, nullable=False, index=True)
-    title = Column(String, nullable=False)
-    body = Column(String, nullable=True)
-    icon = Column(String, nullable=True)
-    image_path = Column(String, nullable=True)
-    display_order = Column(Integer, nullable=False, default=0)
+    name = Column(String)
+    age = Column(Integer)
+    email = Column(String)
+    phone = Column(String, nullable=True)
+    address = Column(String, nullable=True)
+    gender = Column(String, nullable=True)
+    visit_reason = Column(String, nullable=True)
+    planned_visit = Column(String, nullable=True)
+    planned_visit_time = Column(String, nullable=True)
+    notes = Column(String, nullable=True)
+    status = Column(String, default="Waiting for X-ray")
+    converted_patient_id = Column(Integer, nullable=True)
