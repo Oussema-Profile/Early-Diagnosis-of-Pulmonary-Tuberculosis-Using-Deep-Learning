@@ -1,59 +1,32 @@
-# =========================
-# PYTHON BACKEND
-# =========================
+# Python
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# Virtual environments
-venv/
+*.py[cod]
 .venv/
+venv/
 backend/venv/
 backend/.venv/
-
-# Python env config
 pyvenv.cfg
 
-# =========================
-# DATABASE
-# =========================
+# Local database (contains patient records) and user uploads
 *.db
 *.sqlite3
+uploads/
+backend/uploads/
 
-
-
-# =========================
-# TEMP FILES / IMAGES
-# =========================
-*.jpg
-*.png
-*.jpeg
-
-# =========================
-# NODE / FRONTEND (VUE)
-# =========================
+# Node / Vue
 node_modules/
 dist/
 build/
 
-# =========================
-# VSCODE
-# =========================
+# Editors and OS
 .vscode/
-
-# =========================
-# ENV VARIABLES
-# =========================
-.env
-
-# =========================
-# JUPYTER
-# =========================
-.ipynb_checkpoints/
-
-# =========================
-# OS FILES
-# =========================
+.idea/
 .DS_Store
 Thumbs.db
+
+# Environment and notebooks
+.env
+.ipynb_checkpoints/
+
+# Logs
+*.log

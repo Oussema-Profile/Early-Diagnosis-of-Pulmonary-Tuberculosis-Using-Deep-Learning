@@ -1,115 +1,167 @@
-# PFA
+# Early Diagnosis of Pulmonary Tuberculosis Using Deep Learning
 
-AI-assisted medical monitoring web application for chest X-ray analysis and patient management. The project combines a modern Vue 3 interface with a FastAPI backend to centralize analyses, appointments, and clinical statistics.
+A decision-support web app for doctors: upload a chest X-ray, get a three-class prediction (healthy, sick but not TB, tuberculosis) from a fine-tuned ResNet18, and manage patients and appointments around it.
 
-## Overview
+![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.0.1-EE4C2C?logo=pytorch&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.104-009688?logo=fastapi&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-SQLAlchemy-003B57?logo=sqlite&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-4.8-5C3EE8?logo=opencv&logoColor=white)
 
-The system allows users to upload a chest X-ray image, run an automatic prediction, and store the result in a local SQLite database. It also supports first-time patients, returning patients, visit scheduling, and a dashboard with key indicators and charts.
+End-of-year engineering project (PFA 2026) at ENET'Com Sfax, supervised by Mohamed Ben Slima. The full report covers the medical background, methodology and results; this repository holds the trained model, the notebook that produced it, and the application built around it.
 
-## Main Features
+> Research and teaching project. It is not a certified medical device and must not be used as the only basis for a diagnosis.
 
-- Chest X-ray analysis with an integrated classification model.
-- Patient record creation and consultation.
-- Management of returning patients and first-time patients.
-- Visit scheduling, updating, and deletion.
-- Dashboard with summary statistics and activity charts.
-- Analysis history and associated image display.
+## Demo
 
-## Technologies Used
+Video walkthrough: **[add video link here]** (60 to 90 seconds, see [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md))
 
-- Frontend: Vue 3, Vite, Axios.
-- Backend: FastAPI, SQLAlchemy, Pydantic.
-- AI / ML: PyTorch, Torchvision, OpenCV, Pillow, NumPy.
-- Database: SQLite.
+| Patient form and X-ray upload | Analysis result |
+|---|---|
+| ![Patient form](docs/screenshots/app-patient-form.png) | ![Analysis result](docs/screenshots/app-analysis-result.png) |
 
-## AI Model Description
+![Saved analyses](docs/screenshots/app-saved-analyses.png)
 
-The AI model is documented in `Model AI/Final_pfa-multiclass.ipynb`.
+These three screenshots come from the project report and show an earlier layout. The current interface also has a welcome dashboard, statistics charts and a next-visit dialog, so replace them with fresh captures (see the demo script).
 
-The notebook builds a multiclass chest X-ray classification pipeline using the TBX11K dataset.
+## What it does
 
-Target classes:
+- Classifies a chest X-ray into `healthy`, `sick_but_no_tb` or `tuberculose` and returns the probability of each class.
+- Applies the same preprocessing at inference as in training: CLAHE, gamma correction (1.2), resize to 224x224, grayscale to 3 channels, ImageNet normalization.
+- Stores each analysis with the patient record: age, gender, symptoms (cough, fever, night sweats, weight loss), risk factors (smoking, previous TB, contact with a TB patient), scan date and the uploaded image.
+- Handles first-time patients and returning patients, with visit scheduling, update and deletion.
+- Refuses overlapping appointments: visits must be between 09:00 and 18:00 and at least 30 minutes apart.
+- Shows a dashboard (patients today, TB detected, upcoming visits, analyses this week, recent activity, missed appointments) and charts for case breakdown, result distribution and TB case trend.
 
-- `healthy`
-- `sick_but_no_tb`
-- `tb`
+## Technical highlights
 
-Main pipeline steps:
+| Area | What was done | Where |
+|---|---|---|
+| Model training | Compared ResNet18, AlexNet and ZFNet on the TBX11K-based dataset; ResNet18 selected for deployment | `Model AI/Final_pfa-multiclass.ipynb` |
+| Image enhancement | CLAHE (clip limit 2.0, 8x8 tiles) then gamma 1.2 | `backend/ml_model.py` |
+| Class imbalance | Oversampling of the training split only, plus a class weight of 1.5 on the TB class and label smoothing | notebook |
+| Leakage control | Duplicate filenames removed before a 70/15/15 split; augmentation only on training data | notebook |
+| Inference service | Model loaded once at startup; architecture inferred from the checkpoint keys | `backend/ml_model.py` |
+| REST API | FastAPI with Pydantic schemas and SQLAlchemy models | `backend/main.py`, `schemas.py`, `models.py`, `crud.py` |
+| Scheduling rules | Opening hours and 30-minute spacing enforced server-side across both patient types | `validate_appointment_slot` in `backend/main.py` |
+| Frontend | Vue 3 single-page app with dashboard, charts, patient table and visit modal | `src/` |
 
-- Load and inspect the image metadata.
-- Clean labels and remove duplicate entries.
-- Resolve image paths and create train, validation, and test splits.
-- Apply CLAHE and gamma correction to improve X-ray contrast.
-- Use augmentation only on the training split to avoid data leakage.
-- Balance the training data with oversampling.
-- Train and compare ResNet18, AlexNet, and ZFNet.
-- Save trained checkpoints for deployment.
-- Test inference on individual X-ray images.
+### Results (from the report)
 
-Image preprocessing:
+| Model | Accuracy | Macro F1 | TB recall | Test images |
+|---|---|---|---|---|
+| ResNet18 (deployed) | 0.94 | 0.91 | 0.85 | 1,260 |
+| AlexNet | 0.91 | 0.88 | 0.70 | 881 |
+| ZFNet | 0.86 | 0.78 | 0.43 | 881 |
 
-- Read the X-ray image in grayscale.
-- Enhance local contrast with CLAHE.
-- Apply gamma correction with gamma `1.2`.
-- Resize the image to `224 x 224`.
-- Convert grayscale to 3 channels.
-- Normalize with ImageNet mean and standard deviation.
+Training curves and confusion matrices: [ResNet18](docs/screenshots/confusion-resnet18.png), [AlexNet](docs/screenshots/confusion-alexnet.png), [ZFNet](docs/screenshots/confusion-zfnet.png). Curves: [ResNet18](docs/screenshots/curves-resnet18.png), [AlexNet](docs/screenshots/curves-alexnet.png), [ZFNet](docs/screenshots/curves-zfnet.png).
 
-Training configuration:
+![Dataset samples](docs/screenshots/dataset-samples.png)
 
-- Framework: PyTorch and Torchvision.
-- Batch size: `32`.
-- Optimizer: Adam.
-- Learning rate: `1e-4` for ResNet18 training.
-- Loss: weighted cross-entropy with label smoothing.
-- TB class weight: `1.5`.
-- ResNet18 training duration: `15` epochs.
+## Architecture
 
-Model comparison:
+```mermaid
+flowchart LR
+    Doctor([Doctor]) --> UI[Vue 3 app<br/>Vite + Axios]
+    UI -- "HTTP, port 8000" --> API[FastAPI<br/>backend/main.py]
+    API --> ML[ml_model.py<br/>CLAHE + gamma + ResNet18]
+    API --> DB[(SQLite<br/>patient.db)]
+    API --> FS[/uploads folder/]
+    ML -- "class + probabilities" --> API
+    NB[Training notebook<br/>Model AI/] -. "model.pth" .-> ML
+```
 
-- ResNet18 was fine-tuned with its final classification layer replaced for 3 classes.
-- AlexNet was fine-tuned by replacing the final classifier layer with a 3-class output layer.
-- ZFNet was implemented as a custom CNN baseline.
+The report's own system diagram (training pipeline and deployment layers):
 
-Final ResNet18 validation results from the notebook:
+![System architecture](docs/screenshots/system-architecture.png)
 
-- Final validation accuracy: `93.89%`.
-- Best validation accuracy observed: `93.97%`.
-- Weighted average F1-score: `0.94`.
-- Macro average F1-score: `0.91`.
+## State machine
 
-The deployed backend loads the saved model from `backend/model/model.pth`.
+How a patient moves through the app, as implemented in `backend/main.py`:
 
-During prediction, the backend applies the same CLAHE, gamma correction, resize, grayscale-to-3-channel conversion, and normalization before running inference.
+```mermaid
+stateDiagram-v2
+    [*] --> WaitingForXray: first-time patient registered
+    WaitingForXray --> Analyzed: X-ray uploaded, prediction stored
+    [*] --> Analyzed: new patient with X-ray
+    Analyzed --> VisitScheduled: next visit booked (09:00-18:00, 30 min apart)
+    VisitScheduled --> Analyzed: new X-ray analysed, visit cleared
+    Analyzed --> [*]: record deleted
+```
 
-The API returns:
+## Communication protocol
 
-- The predicted class.
-- The probability for each class.
+REST over HTTP, JSON responses. The frontend expects the API at `http://localhost:8000` (set in `src/services/api.js`).
 
-## Installation and Run
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/predict` | Multipart form with patient fields and `file`; runs the model, stores the record |
+| GET | `/patients` | List analysed patients |
+| PUT | `/update/{patient_id}` | Update a record; a new `file` triggers a new prediction |
+| DELETE | `/patients/{id}` | Delete a record and its image |
+| PATCH | `/patients/{patient_id}/scheduled-visit` | Book or change the next visit |
+| GET / POST | `/first-time-patients` | List or register first-time patients |
+| GET | `/first-time-patients/{patient_id}` | One first-time patient |
+| PATCH | `/first-time-patients/{patient_id}/planned-visit` | Set the planned visit |
+| DELETE | `/first-time-patients/{id}` | Delete a first-time patient |
+| GET | `/dashboard-summary` | Metrics, recent activity, appointments |
+
+Interactive docs are generated by FastAPI at `http://localhost:8000/docs`.
+
+## Getting started
+
+Requirements: Node.js 20.19+ (or 22.12+), and Python 3.10 or 3.11 (the pinned `torch==2.0.1` does not support newer Python versions).
+
+```sh
+git clone https://github.com/Oussema-Profile/Early-Diagnosis-of-Pulmonary-Tuberculosis-Using-Deep-Learning.git
+cd Early-Diagnosis-of-Pulmonary-Tuberculosis-Using-Deep-Learning
+```
+
+Backend (terminal 1):
+
+```sh
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cd backend
+uvicorn main:app --reload --port 8000
+```
+
+Frontend (terminal 2, from the repository root):
 
 ```sh
 npm install
-pip install -r requirements.txt
-```
-
-Then start the application with:
-
-```sh
 npm run dev
-cd backend
-python main.py
 ```
 
-The frontend runs at `http://localhost:5173` and the API at `http://localhost:8000`.
+Open `http://localhost:5173`. The trained weights are in `backend/model/model.pth` (about 45 MB), so no download is needed. The database file and the `uploads/` folder are created on first run.
 
-## Project Structure
+## Repository layout
 
-- `src/`: Vue interface and business components.
-- `backend/`: API, database, and prediction model.
-- `uploads/`: images uploaded by users.
+```
+backend/        FastAPI app, SQLAlchemy models, inference code
+backend/model/  trained ResNet18 weights (model.pth)
+Model AI/       training and evaluation notebook
+src/            Vue 3 interface
+docs/           screenshots and demo script
+```
 
-## Note
+## Limits and next steps
 
-The project was designed as a demonstration base for AI-assisted clinical monitoring. Before publishing on GitHub, it is recommended to include an appropriate `.gitignore` if it is not already present.
+- Evaluation sizes differ: ResNet18 was scored on 1,260 images, AlexNet and ZFNet on 881, so the comparison is not like-for-like. Re-running all three on one fixed test split would fix this.
+- TB is the smallest class (799 of 8,399 images) and the hardest one: ResNet18 reaches 0.85 recall, so roughly 1 in 7 TB cases is missed on that test set.
+- Single dataset (TBX11K). No external validation on images from other hospitals or scanners.
+- The API has no authentication, CORS is open to all origins and the frontend URL is hard-coded to localhost. It is a demo, not a deployable clinical system.
+- No automated tests.
+- Planned: Grad-CAM heatmaps to show which lung regions drove a prediction, and a patient-facing version.
+
+## What I learned
+
+[fill in: three or four honest points, for example what class imbalance did to TB recall, why augmentation must stay out of the validation and test sets, how you kept training and inference preprocessing identical]
+
+## Author
+
+Oussema Elloumi ([@Oussema-Profile](https://github.com/Oussema-Profile)), with Mohamed Ayadi. Supervisor: Mohamed Ben Slima. National School of Electronics and Telecommunications of Sfax (ENET'Com), 2025-2026.
+
+Contact: [add email or LinkedIn]
