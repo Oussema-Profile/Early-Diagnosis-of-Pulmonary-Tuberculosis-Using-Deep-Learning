@@ -162,6 +162,8 @@ docs/           screenshots and demo script
 
 ## Author
 
-Oussema Elloumi ([@Oussema-Profile](https://github.com/Oussema-Profile)), with Mohamed Ayadi. Supervisor: Mohamed Ben Slima. National School of Electronics and Telecommunications of Sfax (ENET'Com), 2025-2026.
+Oussema Elloumi, with Mohamed Ayadi. 
+Supervisor: Mohamed Ben Slima. 
+National School of Electronics and Telecommunications of Sfax (ENET'Com), 2025-2026.
 
-Contact: [add email or LinkedIn]
+**Oussema Elloumi** - [LinkedIn](https://www.linkedin.com/in/oussema-elloumi-605b33307/) - [email](oussema.elloumi@enetcom.u-sfax.tn)
