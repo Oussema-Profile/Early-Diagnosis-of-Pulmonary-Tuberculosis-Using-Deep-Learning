@@ -14,8 +14,7 @@ End-of-year engineering project (PFA 2026) at ENET'Com Sfax, supervised by Moham
 > Research and teaching project. It is not a certified medical device and must not be used as the only basis for a diagnosis.
 
 ## Project Video Demonstration
-https://github.com/user-attachments/assets/f37b5b33-77a6-4b6c-ba4b-b23cbabb3eec
-
+https://github.com/user-attachments/assets/3938378b-7ea1-4498-9a1a-ffdb8f22250e 
 | Patient form and X-ray upload | Analysis result |
 |---|---|
 | ![Patient form](docs/screenshots/app-patient-form.png) | ![Analysis result](docs/screenshots/app-analysis-result.png) |
