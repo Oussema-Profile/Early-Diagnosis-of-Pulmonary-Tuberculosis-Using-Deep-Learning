@@ -156,7 +156,10 @@ docs/           screenshots and demo script
 
 ## What I learned
 
-[fill in: three or four honest points, for example what class imbalance did to TB recall, why augmentation must stay out of the validation and test sets, how you kept training and inference preprocessing identical]
+- **Accuracy hides the class that matters.** TB is the smallest class (799 of 8,399 images). Overall accuracy looked good early on, but TB recall was the real test: ZFNet scored 0.86 accuracy with only 0.43 TB recall. Oversampling the training split, a 1.5 class weight on TB and label smoothing helped ResNet18 reach 0.85 recall. I now report recall and macro F1 per class, not accuracy alone.
+- **Keep the test data untouched.** Duplicate filenames were removed before the 70/15/15 split, and oversampling and augmentation were applied to the training split only. Otherwise copies of the same X-ray end up in both training and test, and the scores look better than they are.
+- **Training and inference must preprocess identically.** The model is trained on CLAHE, gamma 1.2, a 224x224 resize and ImageNet normalization. The API in `backend/ml_model.py` applies the same steps, because a mismatch there silently degrades predictions without raising any error.
+- **A fair comparison needs one fixed test set.** ResNet18 was scored on 1,260 images and the other two models on 881, so the ranking is not like-for-like. Next time I would fix the split before training any model.
 
 ## Author
 
